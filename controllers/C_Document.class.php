@@ -27,6 +27,7 @@ use OpenEMR\Common\Lists\IssueTypeRegistry;
 use OpenEMR\Common\Logging\EventAuditLogger;
 use OpenEMR\Common\Session\SessionWrapperFactory;
 use OpenEMR\Core\OEGlobalsBag;
+use OpenEMR\Events\PatientDocuments\DocumentIntegrityCheckEventNotifier;
 use OpenEMR\Events\PatientDocuments\PatientDocumentTreeViewFilterEvent;
 use OpenEMR\Events\PatientDocuments\PatientRetrieveOffsiteDocument;
 use OpenEMR\Services\DocumentTemplates\DocumentTemplateService;
@@ -1180,16 +1181,40 @@ class C_Document extends Controller
         }
         $messages = xl('Current Hash') . ": " . $current_hash . " | ";
         $messages .= xl('Stored Hash') . ": " . $d->get_hash();
+        $hashMatches = false;
         if ($d->get_hash() == '') {
             $d->hash = $current_hash;
             $d->persist();
             $d->populate();
             $messages .= xl('Hash did not exist for this file. A new hash was generated.');
+            $hashMatches = true;
         } elseif ($current_hash != $d->get_hash()) {
             $messages .= xl('Hash does not match. Data integrity has been compromised.');
         } else {
             $messages = xl('Document passed integrity check.') . ' | ' . $messages;
+            $hashMatches = true;
         }
+        // Fail-open: listener failures must not break the integrity-check page.
+        $foreignId = $d->get_foreign_id();
+        $pid = (is_int($foreignId) || is_string($foreignId) || $foreignId === null)
+            ? $foreignId
+            : null;
+        $storedHash = $d->get_hash();
+        $documentId = $d->get_id();
+        if (!is_int($documentId) && !is_string($documentId)) {
+            $documentId = 0;
+        }
+        $messages = (new DocumentIntegrityCheckEventNotifier(
+            OEGlobalsBag::getInstance()->getKernel()->getEventDispatcher(),
+            ServiceContainer::getLogger(),
+        ))->notify(
+            $documentId,
+            $pid,
+            is_string($storedHash) ? $storedHash : '',
+            $current_hash,
+            $hashMatches,
+            $messages,
+        );
         $this->_state = false;
         $this->assign("messages", $messages);
         return $this->view_action($patient_id, $document_id);
