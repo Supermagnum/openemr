@@ -23,7 +23,9 @@ Existing document storage and e-sign flows are unchanged until a setting is turn
 | `openpgp_block_plain_email` | off | Block plaintext document email (requires email encrypt) |
 | `openpgp_password_fallback` | off | Allow password-protected packages |
 | `openpgp_unsigned_is_failure` | off | Treat unsigned as failed verification |
-| `openpgp_key_mode` | `server` | `server` \| `browser` \| `hybrid` |
+| `openpgp_key_mode` | `server` | `server` only for now (`browser` / `hybrid` deferred) |
+| `openpgp_symmetric_aead_gnupg24` | off | Argon2/AEAD packages for GnuPG >= 2.4 recipients |
+| `openpgp_passphrase_language` | `en` | Diceware language (`nb` when a licensed list is shipped) |
 
 ## Tables
 
@@ -31,3 +33,22 @@ Existing document storage and e-sign flows are unchanged until a setting is turn
 
 Uninstall does **not** drop these tables (they are audit records). To purge them
 deliberately after confirmation, run `sql/purge-audit-tables.sql` manually.
+
+## Word lists / attribution
+
+English passphrases use the EFF large wordlist (CC BY 3.0 US). See
+`wordlists/SOURCES.txt`.
+
+Norwegian (`nb`) is not shipped until the candidate list is approved. The
+candidate is derived from **Norsk ordbank – bokmål 2005** (Språkbanken,
+Nasjonalbiblioteket), licensed under **Creative Commons Attribution 4.0
+International (CC BY 4.0)** — https://creativecommons.org/licenses/by/4.0/ —
+which is GPL-3-compatible with attribution. Catalogue:
+https://www.nb.no/sprakbanken/ressurskatalog/en/oai-nb-no-sbr-5/
+
+## Upstream core PRs (planned / on branch)
+
+- Document / e-sign / integrity / before-email / actions-render events (already on branch)
+- **E-sign form checkbox render event** (`ESignFormRenderEvent` / `esign.form.render`):
+  cherry-pickable core commit; no-listener isolated test proves the dialog is
+  unchanged without modules. Open as a separate upstream PR.

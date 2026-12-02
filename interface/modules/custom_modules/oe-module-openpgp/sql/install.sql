@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS `openpgp_keys` (
   `user_id` BIGINT UNSIGNED DEFAULT NULL COMMENT 'NULL = site key; otherwise users.id (includes address-book contacts)',
   `fingerprint` VARCHAR(64) NOT NULL COMMENT '40 or 64 hex characters',
   `armored_public_key` MEDIUMTEXT NOT NULL,
+  `armored_secret_encrypted` MEDIUMTEXT DEFAULT NULL COMMENT 'CryptoGen-encrypted secret key; site/user server-mode only',
+  `passphrase_encrypted` TEXT DEFAULT NULL COMMENT 'CryptoGen-encrypted passphrase; never logged',
   `verified_by` BIGINT UNSIGNED DEFAULT NULL COMMENT 'users.id who verified the fingerprint',
   `verified_at` DATETIME DEFAULT NULL,
   `verification_method` VARCHAR(32) DEFAULT NULL COMMENT 'e.g. phone, in_person',

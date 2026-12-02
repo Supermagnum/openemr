@@ -21,14 +21,21 @@ Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
          https://creativecommons.org/licenses/by/4.0/
          GPL-3-compatible with attribution. Also documented as CC BY 4.0 on
          https://github.com/tobiasvl/norsk-ordbank (LICENSE.md).
-Frequency assist: Clarino frekvensordliste bokmål from Norsk aviskorpus
+Attribution: "Norsk ordbank – bokmål 2005" by Språkbanken, Nasjonalbiblioteket,
+         licensed under CC BY 4.0.
+Frequency assist: Clarino frekvensordliste bokmål (ranking only)
          https://repo.clarino.uib.no/xmlui/handle/11509/157
-         (used only to rank common words first).
-Filter: appellative nouns only (exclude subst prop), 4-9 letters [a-zæøå],
-        blocklist, homophones-nb.txt; prefer Clarino-frequent words then
-        fill with 4-7 letter appellatives to 8000 entries.
-See removed-nb.log. Until renamed to nb.txt after approval, Norwegian is
-unavailable in settings (PassphraseLanguageCatalog).
+Filters:
+  - POS: appellative subst lemmas only, plus adj-only lemmas; exclude verb/adv/
+    prep/pron/konj/det/interj and wordforms that also have those readings;
+    drop adjectival participles ending in -ende/-ande
+  - Phone/spelling: no initial hv-/hj-/gj-; no endings -ld/-nd/-dt/-rd; no
+    double consonants; no kj/sj/skj/tj; no sk before i/y/ei/øy
+  - Homophones (homophones-nb.txt) and tonal pairs (tonal-pairs-nb.txt)
+  - Category blocklists: sexual, violence, medical, death, insults, drugs,
+    religion_politics (logged as category_<name> in removed-nb.log)
+Count: 32419 words (>= 5793; four-word entropy OK).
+Until renamed to nb.txt after approval, Norwegian is unavailable in settings.
 
 homophones-*.txt
 ----------------
@@ -37,4 +44,5 @@ Project-authored starter filter pairs (not from EFF/Ordbank).
 removed-*.log
 -------------
 Words dropped by the local filter, with reason codes:
-  length_or_charset | duplicate | blocklist | homophone | proper_noun
+  length_or_charset | duplicate | proper_noun | pos_* | phone_* |
+  category_* | homophone_or_tonal | pos_participle_adj

@@ -15,7 +15,7 @@ declare(strict_types=1);
 return [
     'name' => 'OpenPGP',
     'description' => 'Optional OpenPGP document signing, e-sign signatures, verification, and encrypted transfer.',
-    'version' => '0.1.0',
+    'version' => '0.2.0',
     'author' => 'Supermagnum',
     'email' => 'krbjhvee@online.no',
     'license' => 'GPL-3.0',

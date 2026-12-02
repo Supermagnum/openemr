@@ -22,10 +22,12 @@ use OpenEMR\Events\PatientDocuments\DocumentIntegrityCheckEvent;
 use OpenEMR\Events\PatientDocuments\PatientDocumentBeforeEmailEvent;
 use OpenEMR\Events\PatientDocuments\PatientDocumentCreatedEvent;
 use OpenEMR\Events\PatientDocuments\PatientDocumentEvent;
+use OpenEMR\Menu\MenuEvent;
 use OpenEMR\Modules\OpenPgp\Crypto\CryptoBackendDetector;
 use OpenEMR\Modules\OpenPgp\Listener\FeatureListenerStub;
 use OpenEMR\Modules\OpenPgp\Settings\OpenPgpModuleSettings;
 use OpenEMR\Services\Globals\GlobalSetting;
+use stdClass;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 final class Bootstrap
@@ -39,17 +41,20 @@ final class Bootstrap
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly OpenPgpModuleSettings $settings,
         private readonly CryptoBackendDetector $cryptoBackend,
+        private readonly ?ModuleServices $services = null,
         private readonly FeatureListenerStub $featureListeners = new FeatureListenerStub(),
     ) {
     }
 
     public static function createDefault(EventDispatcherInterface $eventDispatcher): self
     {
-        return new self(
-            $eventDispatcher,
-            OpenPgpModuleSettings::fromGlobals(),
-            new CryptoBackendDetector(),
-        );
+        $settings = OpenPgpModuleSettings::fromGlobals();
+        $detector = new CryptoBackendDetector();
+        $services = null;
+        if ($detector->isAvailable()) {
+            $services = ModuleServices::create($detector, $settings);
+        }
+        return new self($eventDispatcher, $settings, $detector, $services);
     }
 
     public function subscribeToEvents(): void
@@ -57,6 +62,10 @@ final class Bootstrap
         $this->eventDispatcher->addListener(
             GlobalsInitializedEvent::EVENT_HANDLE,
             $this->addGlobalSettings(...),
+        );
+        $this->eventDispatcher->addListener(
+            MenuEvent::MENU_UPDATE,
+            $this->addKeyRegistryMenu(...),
         );
 
         if (!$this->cryptoBackend->isAvailable()) {
@@ -67,23 +76,31 @@ final class Bootstrap
         if ($this->settings->isSignDocumentsEnabled()) {
             $this->eventDispatcher->addListener(
                 PatientDocumentCreatedEvent::EVENT_NAME,
-                $this->featureListeners->onDocumentCreated(...),
+                $this->services !== null
+                    ? $this->services->documentCreated
+                    : $this->featureListeners->onDocumentCreated(...),
             );
         }
         if ($this->settings->isEsignEnabled()) {
             $this->eventDispatcher->addListener(
                 ESignSignedEvent::EVENT_NAME,
-                $this->featureListeners->onEsignSigned(...),
+                $this->services !== null
+                    ? $this->services->esignSigned
+                    : $this->featureListeners->onEsignSigned(...),
             );
         }
         if ($this->settings->isShowVerificationEnabled()) {
             $this->eventDispatcher->addListener(
                 DocumentIntegrityCheckEvent::EVENT_NAME,
-                $this->featureListeners->onIntegrityCheck(...),
+                $this->services !== null
+                    ? $this->services->integrityCheck
+                    : $this->featureListeners->onIntegrityCheck(...),
             );
             $this->eventDispatcher->addListener(
                 ESignVerifyEvent::EVENT_NAME,
-                $this->featureListeners->onEsignVerify(...),
+                $this->services !== null
+                    ? $this->services->esignVerify
+                    : $this->featureListeners->onEsignVerify(...),
             );
             $this->eventDispatcher->addListener(
                 PatientDocumentEvent::ACTIONS_RENDER_ANCHOR,
@@ -102,6 +119,36 @@ final class Bootstrap
                 $this->featureListeners->onTransferMenu(...),
             );
         }
+    }
+
+    public function addKeyRegistryMenu(MenuEvent $event): MenuEvent
+    {
+        $menuItem = new stdClass();
+        $menuItem->requirement = 0;
+        $menuItem->target = 'adm0';
+        $menuItem->menu_id = 'openpgp_keys';
+        $menuItem->label = xlt('OpenPGP keys');
+        $menuItem->url = '/interface/modules/custom_modules/oe-module-openpgp/public/keys.php';
+        $menuItem->children = [];
+        $menuItem->acl_req = ['admin', 'super'];
+
+        $menu = $event->getMenu();
+        foreach ($menu as $item) {
+            if (!$item instanceof stdClass) {
+                continue;
+            }
+            $menuId = is_string($item->menu_id ?? null) ? $item->menu_id : null;
+            $label = is_string($item->label ?? null) ? $item->label : null;
+            if ($menuId === 'admimg' || $label === 'Admin') {
+                if (!isset($item->children) || !is_array($item->children)) {
+                    $item->children = [];
+                }
+                $item->children[] = $menuItem;
+                break;
+            }
+        }
+        $event->setMenu($menu);
+        return $event;
     }
 
     public function addGlobalSettings(GlobalsInitializedEvent $event): void
