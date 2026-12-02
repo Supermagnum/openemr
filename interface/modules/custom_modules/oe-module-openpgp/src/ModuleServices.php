@@ -23,6 +23,7 @@ use OpenEMR\Modules\OpenPgp\Crypto\SignerFactory;
 use OpenEMR\Modules\OpenPgp\Key\DbKeyRegistry;
 use OpenEMR\Modules\OpenPgp\Listener\DocumentCreatedListener;
 use OpenEMR\Modules\OpenPgp\Listener\DocumentIntegrityCheckListener;
+use OpenEMR\Modules\OpenPgp\Listener\EsignFormCheckboxListener;
 use OpenEMR\Modules\OpenPgp\Listener\EsignSignedListener;
 use OpenEMR\Modules\OpenPgp\Listener\EsignVerifyListener;
 use OpenEMR\Modules\OpenPgp\Settings\OpenPgpModuleSettings;
@@ -39,6 +40,7 @@ final class ModuleServices
         public readonly DbSignatureRepository $signatures,
         public readonly DocumentCreatedListener $documentCreated,
         public readonly EsignSignedListener $esignSigned,
+        public readonly EsignFormCheckboxListener $esignFormCheckbox,
         public readonly DocumentIntegrityCheckListener $integrityCheck,
         public readonly EsignVerifyListener $esignVerify,
     ) {
@@ -65,6 +67,7 @@ final class ModuleServices
             $keys,
             CurrentRequest::get(),
         );
+        $esignFormCheckbox = new EsignFormCheckboxListener($keys);
         $integrityCheck = new DocumentIntegrityCheckListener(
             $verifySvc,
             static function (int $documentId): string {
@@ -97,6 +100,7 @@ final class ModuleServices
             $signatures,
             $documentCreated,
             $esignSigned,
+            $esignFormCheckbox,
             $integrityCheck,
             $esignVerify,
         );

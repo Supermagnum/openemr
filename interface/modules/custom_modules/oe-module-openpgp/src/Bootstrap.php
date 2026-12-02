@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace OpenEMR\Modules\OpenPgp;
 
+use OpenEMR\Events\ESign\ESignFormRenderEvent;
 use OpenEMR\Events\ESign\ESignSignedEvent;
 use OpenEMR\Events\ESign\ESignVerifyEvent;
 use OpenEMR\Events\Globals\GlobalsInitializedEvent;
@@ -88,6 +89,12 @@ final class Bootstrap
                     ? $this->services->esignSigned
                     : $this->featureListeners->onEsignSigned(...),
             );
+            if ($this->services !== null) {
+                $this->eventDispatcher->addListener(
+                    ESignFormRenderEvent::EVENT_NAME,
+                    $this->services->esignFormCheckbox,
+                );
+            }
         }
         if ($this->settings->isShowVerificationEnabled()) {
             $this->eventDispatcher->addListener(
