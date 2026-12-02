@@ -18,6 +18,7 @@ namespace ESign;
 use OpenEMR\BC\ServiceContainer;
 use OpenEMR\Core\OEGlobalsBag;
 use OpenEMR\Events\ESign\ESignSignedEventNotifier;
+use OpenEMR\Events\ESign\ESignVerifyEventNotifier;
 
 require_once OEGlobalsBag::getInstance()->getSrcDir() . '/ESign/SignableIF.php';
 require_once OEGlobalsBag::getInstance()->getSrcDir() . '/ESign/Signature.php';
@@ -182,6 +183,12 @@ abstract class DbRow_Signable implements SignableIF
             }
         }
 
-        return $valid;
+        // Listeners may only tighten true -> false. Fail-open on listener errors.
+        $tableId = (is_int($this->_tableId) || is_string($this->_tableId)) ? $this->_tableId : 0;
+        $tableName = is_string($this->_tableName) ? $this->_tableName : '';
+        return (new ESignVerifyEventNotifier(
+            OEGlobalsBag::getInstance()->getKernel()->getEventDispatcher(),
+            ServiceContainer::getLogger(),
+        ))->notify($tableId, $tableName, $valid === true);
     }
 }
