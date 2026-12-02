@@ -182,6 +182,14 @@ final class Bootstrap
                 xlt('OpenPGP key mode'),
                 xlt('server | browser | hybrid. Only applies when a signing feature above is enabled. Default: server.'),
             ],
+            OpenPgpModuleSettings::SYMMETRIC_AEAD_GNUPG24 => [
+                xlt('Recipient uses GnuPG >= 2.4 (Argon2/AEAD packages)'),
+                xlt('When off (default), password packages use AES-256 with max iterated-salted S2K for wide interoperability. When on, packages may use Argon2/AEAD (GnuPG 2.4+ recipients).'),
+            ],
+            OpenPgpModuleSettings::PASSPHRASE_LANGUAGE => [
+                xlt('Passphrase word list language'),
+                xlt('Language for diceware-style transfer passphrases (en). Norwegian (nb) appears only when a licensed word list meeting the entropy threshold is installed.'),
+            ],
             default => ['', ''],
         };
     }
@@ -199,6 +207,8 @@ final class Bootstrap
             OpenPgpModuleSettings::PASSWORD_FALLBACK => $this->settings->isPasswordFallbackEnabled() ? '1' : $default,
             OpenPgpModuleSettings::UNSIGNED_IS_FAILURE => $this->settings->isUnsignedFailure() ? '1' : $default,
             OpenPgpModuleSettings::KEY_MODE => $this->settings->getKeyMode(),
+            OpenPgpModuleSettings::SYMMETRIC_AEAD_GNUPG24 => $this->settings->preferSymmetricAeadForGnuPg24Recipients() ? '1' : $default,
+            OpenPgpModuleSettings::PASSPHRASE_LANGUAGE => $this->settings->getPassphraseLanguageCode(),
             default => $default,
         };
     }

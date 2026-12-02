@@ -30,6 +30,9 @@ final class OpenPgpModuleSettings
     public const PASSWORD_FALLBACK = 'openpgp_password_fallback';
     public const UNSIGNED_IS_FAILURE = 'openpgp_unsigned_is_failure';
     public const KEY_MODE = 'openpgp_key_mode';
+    /** Prefer Argon2/AEAD symmetric packages for GnuPG >= 2.4 recipients (off = interoperable default). */
+    public const SYMMETRIC_AEAD_GNUPG24 = 'openpgp_symmetric_aead_gnupg24';
+    public const PASSPHRASE_LANGUAGE = 'openpgp_passphrase_language';
 
     public function __construct(
         private readonly OEGlobalsBag $globals,
@@ -100,6 +103,18 @@ final class OpenPgpModuleSettings
                 'description' => 'server | browser | hybrid. Only applies when a signing feature above is enabled. Default: server.',
                 'type' => GlobalSetting::DATA_TYPE_TEXT,
                 'default' => 'server',
+            ],
+            self::SYMMETRIC_AEAD_GNUPG24 => [
+                'title' => 'Recipient uses GnuPG >= 2.4 (Argon2/AEAD packages)',
+                'description' => 'When off (default), password packages use AES-256 with max iterated-salted S2K for wide interoperability. When on, packages may use Argon2/AEAD (GnuPG 2.4+ recipients).',
+                'type' => GlobalSetting::DATA_TYPE_BOOL,
+                'default' => '',
+            ],
+            self::PASSPHRASE_LANGUAGE => [
+                'title' => 'Passphrase word list language',
+                'description' => 'Language for diceware-style transfer passphrases (en). Norwegian (nb) appears only when a licensed word list meeting the entropy threshold is installed.',
+                'type' => GlobalSetting::DATA_TYPE_TEXT,
+                'default' => 'en',
             ],
         ];
     }
@@ -182,6 +197,28 @@ final class OpenPgpModuleSettings
         return match ($mode) {
             'browser', 'hybrid', 'server' => $mode,
             default => 'server',
+        };
+    }
+
+    /**
+     * When true, symmetric packages may use Argon2/AEAD (for GnuPG >= 2.4
+     * recipients). Default false = interoperable AES-256 iterated-salted S2K.
+     */
+    public function preferSymmetricAeadForGnuPg24Recipients(): bool
+    {
+        return $this->globals->getBoolean(self::SYMMETRIC_AEAD_GNUPG24);
+    }
+
+    /**
+     * Requested passphrase language code (en/nb). Availability is enforced
+     * separately via PassphraseLanguageCatalog.
+     */
+    public function getPassphraseLanguageCode(): string
+    {
+        $code = $this->globals->getString(self::PASSPHRASE_LANGUAGE);
+        return match ($code) {
+            'nb' => 'nb',
+            default => 'en',
         };
     }
 }

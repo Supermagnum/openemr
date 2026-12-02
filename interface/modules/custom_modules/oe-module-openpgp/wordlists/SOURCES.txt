@@ -1,0 +1,40 @@
+OpenPGP passphrase word list sources
+====================================
+
+en.txt
+------
+Source: EFF Large Wordlist (2016-07-18)
+URL: https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt
+Licence: Creative Commons Attribution 3.0 United States (CC BY 3.0 US)
+         https://creativecommons.org/licenses/by/3.0/us/
+Notes: Filtered locally for phone-safe rules (4-9 letters, [a-z] only,
+       basic medical/offensive blocklist, homophones-en.txt). See
+       removed-en.log. Count 7686 >= 5793 → four-word passphrases
+       (log2(5793^4) ≈ 50 bits minimum).
+
+nb.candidate.txt (NOT SHIPPED as nb.txt — pending manual review)
+----------------------------------------------------------------
+Source: Norsk ordbank – bokmål 2005 (dump 2022-02-01)
+URL: https://www.nb.no/sprakbanken/ressurskatalog/en/oai-nb-no-sbr-5/
+Download: https://www.nb.no/sbfil/leksikalske_databaser/ordbank/20220201_norsk_ordbank_nob_2005.tar.gz
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+         https://creativecommons.org/licenses/by/4.0/
+         GPL-3-compatible with attribution. Also documented as CC BY 4.0 on
+         https://github.com/tobiasvl/norsk-ordbank (LICENSE.md).
+Frequency assist: Clarino frekvensordliste bokmål from Norsk aviskorpus
+         https://repo.clarino.uib.no/xmlui/handle/11509/157
+         (used only to rank common words first).
+Filter: appellative nouns only (exclude subst prop), 4-9 letters [a-zæøå],
+        blocklist, homophones-nb.txt; prefer Clarino-frequent words then
+        fill with 4-7 letter appellatives to 8000 entries.
+See removed-nb.log. Until renamed to nb.txt after approval, Norwegian is
+unavailable in settings (PassphraseLanguageCatalog).
+
+homophones-*.txt
+----------------
+Project-authored starter filter pairs (not from EFF/Ordbank).
+
+removed-*.log
+-------------
+Words dropped by the local filter, with reason codes:
+  length_or_charset | duplicate | blocklist | homophone | proper_noun
