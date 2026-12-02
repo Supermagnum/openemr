@@ -15,7 +15,9 @@
 
 namespace ESign;
 
+use OpenEMR\BC\ServiceContainer;
 use OpenEMR\Core\OEGlobalsBag;
+use OpenEMR\Events\ESign\ESignSignedEventNotifier;
 
 require_once OEGlobalsBag::getInstance()->getSrcDir() . '/ESign/SignableIF.php';
 require_once OEGlobalsBag::getInstance()->getSrcDir() . '/ESign/Signature.php';
@@ -134,6 +136,20 @@ abstract class DbRow_Signable implements SignableIF
         if ($id === false) {
             throw new \Exception("Error occurred while attempting to insert a signature into the database.");
         }
+
+        // Fail-open: a throwing listener must not undo the successful insert.
+        (new ESignSignedEventNotifier(
+            OEGlobalsBag::getInstance()->getKernel()->getEventDispatcher(),
+            ServiceContainer::getLogger(),
+        ))->notifyAfterSign(
+            $id,
+            $this->_tableId,
+            $this->_tableName,
+            $userId,
+            $isLock === SignatureIF::ESIGN_LOCK,
+            $amendment,
+            $this->getData(),
+        );
 
         return $id;
     }
