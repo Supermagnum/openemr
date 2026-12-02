@@ -28,6 +28,7 @@ use OpenEMR\Common\Logging\EventAuditLogger;
 use OpenEMR\Common\Session\SessionWrapperFactory;
 use OpenEMR\Core\OEGlobalsBag;
 use OpenEMR\Events\PatientDocuments\DocumentIntegrityCheckEventNotifier;
+use OpenEMR\Events\PatientDocuments\PatientDocumentBeforeEmailEventNotifier;
 use OpenEMR\Events\PatientDocuments\PatientDocumentTreeViewFilterEvent;
 use OpenEMR\Events\PatientDocuments\PatientRetrieveOffsiteDocument;
 use OpenEMR\Services\DocumentTemplates\DocumentTemplateService;
@@ -396,14 +397,39 @@ class C_Document extends Controller
                 $email = is_string($emailRaw) ? $emailRaw : '';
                 $noteRaw = $_POST['note'] ?? '';
                 $note = is_string($noteRaw) ? $noteRaw : '';
-                $this->document_send(
+                $documentId = $d->get_id();
+                if (!is_int($documentId) && !is_string($documentId)) {
+                    $documentId = 0;
+                }
+                // Fail-open on listener errors: send proceeds with the original attachment.
+                $beforeEmail = (new PatientDocumentBeforeEmailEventNotifier(
+                    OEGlobalsBag::getInstance()->getKernel()->getEventDispatcher(),
+                    ServiceContainer::getLogger(),
+                ))->notify(
                     $email,
-                    $note,
+                    $documentId,
                     $attachment['contents'],
                     $attachment['filename'],
                     $attachment['mimetype'],
+                    $note,
                     $pname,
                 );
+                if ($beforeEmail->isCancelled()) {
+                    $this->assign("process_result", $beforeEmail->getCancelReason());
+                } else {
+                    $this->document_send(
+                        $email,
+                        $note,
+                        $beforeEmail->getAttachmentContents(),
+                        $beforeEmail->getAttachmentFilename(),
+                        $beforeEmail->getAttachmentMimeType(),
+                        $pname,
+                    );
+                    $warnings = $beforeEmail->getWarnings();
+                    if ($warnings !== []) {
+                        $this->assign("process_result", implode(' ', $warnings));
+                    }
+                }
             }
         }
         $this->_state = false;
