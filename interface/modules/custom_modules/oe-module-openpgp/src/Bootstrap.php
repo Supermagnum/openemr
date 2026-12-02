@@ -1,0 +1,205 @@
+<?php
+
+/**
+ * OpenPGP module bootstrap — settings always registered; feature listeners
+ * only when the matching setting is on and a crypto backend is available.
+ *
+ * @package   OpenEMR
+ * @link      https://www.open-emr.org
+ * @author    Supermagnum <krbjhvee@online.no>
+ * @copyright Copyright (c) 2026 Supermagnum
+ * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ */
+
+declare(strict_types=1);
+
+namespace OpenEMR\Modules\OpenPgp;
+
+use OpenEMR\Events\ESign\ESignSignedEvent;
+use OpenEMR\Events\ESign\ESignVerifyEvent;
+use OpenEMR\Events\Globals\GlobalsInitializedEvent;
+use OpenEMR\Events\PatientDocuments\DocumentIntegrityCheckEvent;
+use OpenEMR\Events\PatientDocuments\PatientDocumentBeforeEmailEvent;
+use OpenEMR\Events\PatientDocuments\PatientDocumentCreatedEvent;
+use OpenEMR\Events\PatientDocuments\PatientDocumentEvent;
+use OpenEMR\Modules\OpenPgp\Crypto\CryptoBackendDetector;
+use OpenEMR\Modules\OpenPgp\Listener\FeatureListenerStub;
+use OpenEMR\Modules\OpenPgp\Settings\OpenPgpModuleSettings;
+use OpenEMR\Services\Globals\GlobalSetting;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+
+final class Bootstrap
+{
+    public const MODULE_INSTALLATION_PATH = '/interface/modules/custom_modules/oe-module-openpgp';
+
+    /** Custom event name reserved for secure-transfer menu/actions (Phase 6). */
+    public const EVENT_TRANSFER_UI = 'openpgp.transfer.ui';
+
+    public function __construct(
+        private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly OpenPgpModuleSettings $settings,
+        private readonly CryptoBackendDetector $cryptoBackend,
+        private readonly FeatureListenerStub $featureListeners = new FeatureListenerStub(),
+    ) {
+    }
+
+    public static function createDefault(EventDispatcherInterface $eventDispatcher): self
+    {
+        return new self(
+            $eventDispatcher,
+            OpenPgpModuleSettings::fromGlobals(),
+            new CryptoBackendDetector(),
+        );
+    }
+
+    public function subscribeToEvents(): void
+    {
+        $this->eventDispatcher->addListener(
+            GlobalsInitializedEvent::EVENT_HANDLE,
+            $this->addGlobalSettings(...),
+        );
+
+        if (!$this->cryptoBackend->isAvailable()) {
+            // Settings still appear; features stay inert until a backend exists.
+            return;
+        }
+
+        if ($this->settings->isSignDocumentsEnabled()) {
+            $this->eventDispatcher->addListener(
+                PatientDocumentCreatedEvent::EVENT_NAME,
+                $this->featureListeners->onDocumentCreated(...),
+            );
+        }
+        if ($this->settings->isEsignEnabled()) {
+            $this->eventDispatcher->addListener(
+                ESignSignedEvent::EVENT_NAME,
+                $this->featureListeners->onEsignSigned(...),
+            );
+        }
+        if ($this->settings->isShowVerificationEnabled()) {
+            $this->eventDispatcher->addListener(
+                DocumentIntegrityCheckEvent::EVENT_NAME,
+                $this->featureListeners->onIntegrityCheck(...),
+            );
+            $this->eventDispatcher->addListener(
+                ESignVerifyEvent::EVENT_NAME,
+                $this->featureListeners->onEsignVerify(...),
+            );
+            $this->eventDispatcher->addListener(
+                PatientDocumentEvent::ACTIONS_RENDER_ANCHOR,
+                $this->featureListeners->onActionsRenderAnchor(...),
+            );
+        }
+        if ($this->settings->isEmailEncryptEnabled() || $this->settings->isBlockPlainEmailEnabled()) {
+            $this->eventDispatcher->addListener(
+                PatientDocumentBeforeEmailEvent::EVENT_NAME,
+                $this->featureListeners->onBeforeEmail(...),
+            );
+        }
+        if ($this->settings->isTransferEnabled()) {
+            $this->eventDispatcher->addListener(
+                self::EVENT_TRANSFER_UI,
+                $this->featureListeners->onTransferMenu(...),
+            );
+        }
+    }
+
+    public function addGlobalSettings(GlobalsInitializedEvent $event): void
+    {
+        $service = $event->getGlobalsService();
+        $service->createSection(OpenPgpModuleSettings::SECTION);
+
+        $availability = $this->cryptoBackend->describeAvailability();
+        $service->appendToSection(
+            OpenPgpModuleSettings::SECTION,
+            'openpgp_backend_status',
+            new GlobalSetting(
+                xlt('OpenPGP backend status'),
+                GlobalSetting::DATA_TYPE_TEXT,
+                $availability,
+                xlt('Detected crypto backends for this server. Features cannot be used until PECL gnupg or gpg 2.2+ is available.'),
+                false
+            )
+        );
+
+        foreach (OpenPgpModuleSettings::globalSettingDefinitions() as $key => $config) {
+            $value = $this->settingsValue($key, $config['default']);
+            [$title, $description] = $this->translatedSettingCopy($key);
+            $service->appendToSection(
+                OpenPgpModuleSettings::SECTION,
+                $key,
+                new GlobalSetting(
+                    $title,
+                    $config['type'],
+                    $value,
+                    $description,
+                    false
+                )
+            );
+        }
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    private function translatedSettingCopy(string $key): array
+    {
+        // xlt()/xl() require literal-string arguments for the translation extractor.
+        return match ($key) {
+            OpenPgpModuleSettings::SIGN_DOCUMENTS => [
+                xlt('Sign new documents with the site OpenPGP key'),
+                xlt('When on, newly stored documents are signed with the site key (fail-open if signing fails).'),
+            ],
+            OpenPgpModuleSettings::ESIGN_ENABLED => [
+                xlt('Offer OpenPGP signature in e-sign dialog'),
+                xlt('Shows an optional Also sign with my OpenPGP key checkbox when the clinician has a registered key.'),
+            ],
+            OpenPgpModuleSettings::SHOW_VERIFICATION => [
+                xlt('Show signature verification status'),
+                xlt('Display signature status and a Verify signature action on documents and e-signs.'),
+            ],
+            OpenPgpModuleSettings::TRANSFER_ENABLED => [
+                xlt('Enable secure OpenPGP transfer (USB / email)'),
+                xlt('Adds Send securely export/import using encrypted OpenPGP packages.'),
+            ],
+            OpenPgpModuleSettings::EMAIL_ENCRYPT => [
+                xlt('Encrypt document email attachments'),
+                xlt('When the recipient has a verified key, encrypt the ordinary Send document by email attachment.'),
+            ],
+            OpenPgpModuleSettings::BLOCK_PLAIN_EMAIL => [
+                xlt('Block unencrypted document email'),
+                xlt('Refuse plaintext document email. Requires Encrypt document email attachments to be on.'),
+            ],
+            OpenPgpModuleSettings::PASSWORD_FALLBACK => [
+                xlt('Allow password-protected packages'),
+                xlt('Permit symmetrically encrypted packages for recipients without a verified key.'),
+            ],
+            OpenPgpModuleSettings::UNSIGNED_IS_FAILURE => [
+                xlt('Treat unsigned documents as verification failure'),
+                xlt('When off (default), unsigned documents show as not signed (neutral). When on, they count as failed verification.'),
+            ],
+            OpenPgpModuleSettings::KEY_MODE => [
+                xlt('OpenPGP key mode'),
+                xlt('server | browser | hybrid. Only applies when a signing feature above is enabled. Default: server.'),
+            ],
+            default => ['', ''],
+        };
+    }
+
+    private function settingsValue(string $key, string $default): string
+    {
+        // Read through the typed settings object where possible; fall back to default.
+        return match ($key) {
+            OpenPgpModuleSettings::SIGN_DOCUMENTS => $this->settings->isSignDocumentsEnabled() ? '1' : $default,
+            OpenPgpModuleSettings::ESIGN_ENABLED => $this->settings->isEsignEnabled() ? '1' : $default,
+            OpenPgpModuleSettings::SHOW_VERIFICATION => $this->settings->isShowVerificationEnabled() ? '1' : $default,
+            OpenPgpModuleSettings::TRANSFER_ENABLED => $this->settings->isTransferEnabled() ? '1' : $default,
+            OpenPgpModuleSettings::EMAIL_ENCRYPT => $this->settings->isEmailEncryptEnabled() ? '1' : $default,
+            OpenPgpModuleSettings::BLOCK_PLAIN_EMAIL => $this->settings->isBlockPlainEmailEnabled() ? '1' : $default,
+            OpenPgpModuleSettings::PASSWORD_FALLBACK => $this->settings->isPasswordFallbackEnabled() ? '1' : $default,
+            OpenPgpModuleSettings::UNSIGNED_IS_FAILURE => $this->settings->isUnsignedFailure() ? '1' : $default,
+            OpenPgpModuleSettings::KEY_MODE => $this->settings->getKeyMode(),
+            default => $default,
+        };
+    }
+}
