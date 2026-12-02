@@ -22,11 +22,13 @@ require_once \OpenEMR\Core\OEGlobalsBag::getInstance()->getSrcDir() . '/ESign/Fo
 require_once \OpenEMR\Core\OEGlobalsBag::getInstance()->getSrcDir() . '/ESign/Form/Factory.php';
 require_once \OpenEMR\Core\OEGlobalsBag::getInstance()->getSrcDir() . '/ESign/Form/Log.php';
 
+use OpenEMR\BC\ServiceContainer;
 use OpenEMR\Common\Acl\AclMain;
 use OpenEMR\Common\Auth\AuthUtils;
 use OpenEMR\Common\Database\QueryUtils;
 use OpenEMR\Common\Session\SessionWrapperFactory;
 use OpenEMR\Core\OEGlobalsBag;
+use OpenEMR\Events\ESign\ESignFormRenderEventNotifier;
 
 class Form_Controller extends Abstract_Controller
 {
@@ -54,6 +56,11 @@ class Form_Controller extends Abstract_Controller
         ) {
             $form->showLock = true;
         }
+
+        $form->extraHtml = (new ESignFormRenderEventNotifier(
+            OEGlobalsBag::getInstance()->getKernel()->getEventDispatcher(),
+            ServiceContainer::getLogger(),
+        ))->htmlForFormView('form', $form);
 
         $this->_view->form = $form;
         $this->setViewScript('form/esign_form.php');

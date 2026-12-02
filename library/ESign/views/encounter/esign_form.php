@@ -40,6 +40,14 @@
               <textarea name='amendment' id='amendment' placeholder='<?php echo xla("Enter an amendment..."); ?>'></textarea>
         </div>
 
+        <?php
+        // Optional module HTML (e.g. OpenPGP checkbox). Empty with no listeners.
+        $extraHtml = $this->form->extraHtml ?? '';
+        if (is_string($extraHtml) && $extraHtml !== '') {
+            echo $extraHtml;
+        }
+        ?>
+
         <!-- Google sign in for esign -->
         <?php if ($this->form->displayGoogleSignin) { ?>
           <div class="mb-3 mt-2">

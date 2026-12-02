@@ -21,9 +21,11 @@ require_once \OpenEMR\Core\OEGlobalsBag::getInstance()->getSrcDir() . '/ESign/En
 require_once \OpenEMR\Core\OEGlobalsBag::getInstance()->getSrcDir() . '/ESign/Encounter/Signable.php';
 require_once \OpenEMR\Core\OEGlobalsBag::getInstance()->getSrcDir() . '/ESign/Encounter/Log.php';
 
+use OpenEMR\BC\ServiceContainer;
 use OpenEMR\Common\Auth\AuthUtils;
 use OpenEMR\Common\Session\SessionWrapperFactory;
 use OpenEMR\Core\OEGlobalsBag;
+use OpenEMR\Events\ESign\ESignFormRenderEventNotifier;
 
 class Encounter_Controller extends Abstract_Controller
 {
@@ -55,6 +57,11 @@ class Encounter_Controller extends Abstract_Controller
         ) {
             $form->showLock = true;
         }
+
+        $form->extraHtml = (new ESignFormRenderEventNotifier(
+            OEGlobalsBag::getInstance()->getKernel()->getEventDispatcher(),
+            ServiceContainer::getLogger(),
+        ))->htmlForFormView('encounter', $form);
 
         $this->_view->form = $form;
         $this->setViewScript('encounter/esign_form.php');
