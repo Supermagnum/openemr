@@ -226,7 +226,7 @@ final class Bootstrap
             ],
             OpenPgpModuleSettings::PASSWORD_FALLBACK => [
                 xlt('Allow password-protected packages'),
-                xlt('Permit symmetrically encrypted packages for recipients without a verified key.'),
+                xlt('Permit symmetrically encrypted packages for recipients without a verified key. Requires a reviewed passphrase word list; otherwise unavailable.'),
             ],
             OpenPgpModuleSettings::UNSIGNED_IS_FAILURE => [
                 xlt('Treat unsigned documents as verification failure'),
@@ -242,7 +242,7 @@ final class Bootstrap
             ],
             OpenPgpModuleSettings::PASSPHRASE_LANGUAGE => [
                 xlt('Passphrase word list language'),
-                xlt('Language for diceware-style transfer passphrases (en). Norwegian (nb) appears only when a licensed word list meeting the entropy threshold is installed.'),
+                xlt('Diceware passphrase language (independent of UI language). Only languages with status reviewed and enough words are offered (e.g. en-US).'),
             ],
             default => ['', ''],
         };

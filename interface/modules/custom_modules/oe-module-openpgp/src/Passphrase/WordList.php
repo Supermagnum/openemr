@@ -54,7 +54,7 @@ final class WordList
             if ($line === '' || str_starts_with($line, '#')) {
                 continue;
             }
-            $word = strtolower($line);
+            $word = PassphraseEncoding::nfc(mb_strtolower($line, 'UTF-8'));
             if (isset($seen[$word])) {
                 continue;
             }
@@ -105,6 +105,6 @@ final class WordList
 
     public function contains(string $word): bool
     {
-        return in_array(strtolower($word), $this->words, true);
+        return in_array(PassphraseEncoding::nfc(mb_strtolower($word, 'UTF-8')), $this->words, true);
     }
 }

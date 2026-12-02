@@ -1,48 +1,43 @@
 OpenPGP passphrase word list sources
 ====================================
 
-en.txt
-------
-Source: EFF Large Wordlist (2016-07-18)
-URL: https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt
-Licence: Creative Commons Attribution 3.0 United States (CC BY 3.0 US)
-         https://creativecommons.org/licenses/by/3.0/us/
-Notes: Filtered locally for phone-safe rules (4-9 letters, [a-z] only,
-       basic medical/offensive blocklist, homophones-en.txt). See
-       removed-en.log. Count 7686 >= 5793 → four-word passphrases
-       (log2(5793^4) ≈ 50 bits minimum).
+Passphrase language is independent of the OpenEMR UI language. Settings offer
+only languages with status "reviewed" and >= 5793 words. build.py refuses
+licences outside an explicit allowlist (CC BY 3.0/3.0 US/4.0, CC BY-SA 4.0,
+GPL/LGPL/MPL, BSD, MIT, Princeton WordNet). CC BY-SA 3.0 is refused.
+Unranked words are excluded. Frequency floor + tie-safe cap (whole tie block
+dropped if the cut falls inside it). Semantic block lists
+(<lang>.semantic-block.tsv) are applied at build time with no model calls.
 
-nb.candidate.txt (NOT SHIPPED as nb.txt — pending manual review)
-----------------------------------------------------------------
-Source: Norsk ordbank – bokmål 2005 (dump 2022-02-01)
-URL: https://www.nb.no/sprakbanken/ressurskatalog/en/oai-nb-no-sbr-5/
-Download: https://www.nb.no/sbfil/leksikalske_databaser/ordbank/20220201_norsk_ordbank_nob_2005.tar.gz
-Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
-         https://creativecommons.org/licenses/by/4.0/
-         GPL-3-compatible with attribution. Also documented as CC BY 4.0 on
-         https://github.com/tobiasvl/norsk-ordbank (LICENSE.md).
-Attribution: "Norsk ordbank – bokmål 2005" by Språkbanken, Nasjonalbiblioteket,
-         licensed under CC BY 4.0.
-Frequency assist: Clarino frekvensordliste bokmål (ranking only)
-         https://repo.clarino.uib.no/xmlui/handle/11509/157
-Filters:
-  - POS: appellative subst lemmas only, plus adj-only lemmas; exclude verb/adv/
-    prep/pron/konj/det/interj and wordforms that also have those readings;
-    drop adjectival participles ending in -ende/-ande
-  - Phone/spelling: no initial hv-/hj-/gj-; no endings -ld/-nd/-dt/-rd; no
-    double consonants; no kj/sj/skj/tj; no sk before i/y/ei/øy
-  - Homophones (homophones-nb.txt) and tonal pairs (tonal-pairs-nb.txt)
-  - Category blocklists: sexual, violence, medical, death, insults, drugs,
-    religion_politics (logged as category_<name> in removed-nb.log)
-Count: 32419 words (>= 5793; four-word entropy OK).
-Until renamed to nb.txt after approval, Norwegian is unavailable in settings.
+en-US.candidate.txt — pending review
+------------------------------------
+Source: Princeton WordNet 3.1 noun lemmas (Princeton WordNet licence);
+  base forms only; proper nouns excluded (capitalized WordNet lemmas and
+  instance-hyponym synsets @i — people/places/brands); plural-only /
+  plural-ambiguous -s forms excluded; British spellings (-our/-re/-ise/-ogue)
+  excluded when a US counterpart exists or by colour-style -our rule.
+Frequency: FrequencyWords English full (CC BY-SA 4.0)
+Categories: WordNet hypernym/lexfile closures plus en-US.semantic-block.tsv.
+Also: silent-letter audit (incl. initial pt-/ps-/pn-/kn-/gn-/wr-);
+  -able/-ible/-ably/-ibly/-ant/-ent/-ance/-ence/-ancy/-ency; homophones;
+  explicit removals; frequency floor (reported per build).
 
-homophones-*.txt
-----------------
-Project-authored starter filter pairs (not from EFF/Ordbank).
+nb.candidate.txt — pending review (known-spelling mode)
+------------------------------------------------------
+Source: Norsk ordbank bokmål 2005 (CC BY 4.0)
+Frequency: FrequencyWords Norwegian no_full + no_50k (CC BY-SA 4.0)
+Mode: known spelling — double consonants allowed; silent-letter and loanword
+  phone rules kept; geminate/sound-alike pairs in
+  pipeline/filters/sound-alikes-nb.txt. Suspect list + nb.semantic-block.tsv.
+Floor raised for >= 6500 words (manual-review headroom).
 
-removed-*.log
--------------
-Words dropped by the local filter, with reason codes:
-  length_or_charset | duplicate | proper_noun | pos_* | phone_* |
-  category_* | homophone_or_tonal | pos_participle_adj
+ru.candidate.txt — ready for native-speaker review (known-spelling mode)
+-----------------------------------------------------------------------
+Source: Zalilex (CC BY-SA 4.0)
+Frequency: FrequencyWords Russian full (CC BY-SA 4.0)
+Mode: known spelling — ё excluded; lemma nom.sg only; animate excluded;
+  sound-alikes-ru.txt; suspect list + ru.semantic-block.tsv.
+Frozen for native-speaker review.
+
+Build: python3 wordlists/pipeline/build.py --lang <code>
+Review samples: python3 wordlists/pipeline/build.py --samples

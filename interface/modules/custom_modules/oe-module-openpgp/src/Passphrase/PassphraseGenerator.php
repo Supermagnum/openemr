@@ -30,9 +30,9 @@ final class PassphraseGenerator
         $max = count($words) - 1;
         $picked = [];
         for ($i = 0; $i < $n; $i++) {
-            $picked[] = $words[random_int(0, $max)];
+            $picked[] = PassphraseEncoding::nfc($words[random_int(0, $max)]);
         }
-        return implode('-', $picked);
+        return PassphraseEncoding::nfc(implode('-', $picked));
     }
 
     public function wordCount(): int

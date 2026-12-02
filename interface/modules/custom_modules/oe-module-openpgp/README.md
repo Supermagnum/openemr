@@ -25,7 +25,7 @@ Existing document storage and e-sign flows are unchanged until a setting is turn
 | `openpgp_unsigned_is_failure` | off | Treat unsigned as failed verification |
 | `openpgp_key_mode` | `server` | `server` only for now (`browser` / `hybrid` deferred) |
 | `openpgp_symmetric_aead_gnupg24` | off | Argon2/AEAD packages for GnuPG >= 2.4 recipients |
-| `openpgp_passphrase_language` | `en` | Diceware language (`nb` when a licensed list is shipped) |
+| `openpgp_passphrase_language` | `en-US` | Diceware language (independent of UI language; only `reviewed` lists) |
 
 ## Tables
 
@@ -36,15 +36,27 @@ deliberately after confirmation, run `sql/purge-audit-tables.sql` manually.
 
 ## Word lists / attribution
 
-English passphrases use the EFF large wordlist (CC BY 3.0 US). See
-`wordlists/SOURCES.txt`.
+Passphrase language is **independent of the OpenEMR UI language**. Each
+language has `wordlists/<code>.status` (`candidate` or `reviewed`). Settings
+show only languages whose status is `reviewed` and whose list has at least
+5793 words (fixed four-word passphrases; lists below that are not offered).
 
-Norwegian (`nb`) is not shipped until the candidate list is approved. The
-candidate is derived from **Norsk ordbank – bokmål 2005** (Språkbanken,
-Nasjonalbiblioteket), licensed under **Creative Commons Attribution 4.0
-International (CC BY 4.0)** — https://creativecommons.org/licenses/by/4.0/ —
-which is GPL-3-compatible with attribution. Catalogue:
-https://www.nb.no/sprakbanken/ressurskatalog/en/oai-nb-no-sbr-5/
+Candidate sources (see `wordlists/SOURCES.txt` and `wordlists/pipeline/`):
+
+- **en-US** — EFF Large Wordlist (CC BY 3.0 US)
+- **nb** — Norsk ordbank – bokmål 2005 (CC BY 4.0)
+- **ru** — Zalilex (CC BY-SA 4.0) + FrequencyWords (CC BY-SA 4.0); frozen pending native review
+
+### Unicode NFC
+
+Every word list and every generated passphrase is Unicode NFC. User-typed
+passphrases are NFC-normalized before they are passed to gpg (import and
+symmetric decrypt), so an NFD-typed passphrase still decrypts in this module.
+
+**External recipients using plain gpg must type the passphrase in NFC.**
+gpg does not normalize NFD input to NFC; if a recipient’s keyboard/IME emits
+NFD combining characters, decryption will fail unless they compose to NFC
+(or paste an NFC passphrase).
 
 ## Upstream core PRs (planned / on branch)
 

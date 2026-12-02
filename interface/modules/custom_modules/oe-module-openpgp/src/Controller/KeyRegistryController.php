@@ -24,6 +24,7 @@ use OpenEMR\Modules\OpenPgp\Exception\OpenPgpCryptoException;
 use OpenEMR\Modules\OpenPgp\Key\DbKeyRegistry;
 use OpenEMR\Modules\OpenPgp\Key\PublicKeyInspector;
 use OpenEMR\Modules\OpenPgp\Key\SigningKeyMaterial;
+use OpenEMR\Modules\OpenPgp\Passphrase\PassphraseEncoding;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -116,7 +117,8 @@ final class KeyRegistryController
     {
         $pub = trim($request->request->getString('armored_public_key'));
         $sec = trim($request->request->getString('armored_secret_key'));
-        $pass = $request->request->getString('passphrase');
+        // NFC so NFD-typed passphrases still unlock the imported secret key.
+        $pass = PassphraseEncoding::nfc($request->request->getString('passphrase'));
         $fp = $this->inspector->fingerprintFromArmored($pub);
         $this->keys->upsertSiteKey(new SigningKeyMaterial($fp, $pub, $sec, $pass));
         return 'Stored site signing key ' . $fp;

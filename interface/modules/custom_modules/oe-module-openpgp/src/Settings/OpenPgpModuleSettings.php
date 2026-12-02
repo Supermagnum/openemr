@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace OpenEMR\Modules\OpenPgp\Settings;
 
 use OpenEMR\Core\OEGlobalsBag;
+use OpenEMR\Modules\OpenPgp\Passphrase\PassphraseLanguageCatalog;
 use OpenEMR\Services\Globals\GlobalSetting;
 
 final class OpenPgpModuleSettings
@@ -88,7 +89,7 @@ final class OpenPgpModuleSettings
             ],
             self::PASSWORD_FALLBACK => [
                 'title' => 'Allow password-protected packages',
-                'description' => 'Permit symmetrically encrypted packages for recipients without a verified key.',
+                'description' => 'Permit symmetrically encrypted packages for recipients without a verified key. Requires at least one passphrase language with status "reviewed" and enough words; otherwise the fallback stays unavailable.',
                 'type' => GlobalSetting::DATA_TYPE_BOOL,
                 'default' => '',
             ],
@@ -112,9 +113,9 @@ final class OpenPgpModuleSettings
             ],
             self::PASSPHRASE_LANGUAGE => [
                 'title' => 'Passphrase word list language',
-                'description' => 'Language for diceware-style transfer passphrases (en). Norwegian (nb) appears only when a licensed word list meeting the entropy threshold is installed.',
+                'description' => 'Diceware passphrase language (independent of UI language). Only languages with status "reviewed" and >= 5793 words are offered (e.g. en-US).',
                 'type' => GlobalSetting::DATA_TYPE_TEXT,
-                'default' => 'en',
+                'default' => 'en-US',
             ],
         ];
     }
@@ -186,6 +187,16 @@ final class OpenPgpModuleSettings
         return $this->globals->getBoolean(self::PASSWORD_FALLBACK);
     }
 
+    /**
+     * Password fallback is usable only when the setting is on and at least one
+     * reviewed passphrase language meets the entropy gate. Candidate lists are
+     * never offered.
+     */
+    public function isPasswordFallbackEffectivelyEnabled(PassphraseLanguageCatalog $catalog): bool
+    {
+        return $this->isPasswordFallbackEnabled() && $catalog->available() !== [];
+    }
+
     public function isUnsignedFailure(): bool
     {
         return $this->globals->getBoolean(self::UNSIGNED_IS_FAILURE);
@@ -210,15 +221,15 @@ final class OpenPgpModuleSettings
     }
 
     /**
-     * Requested passphrase language code (en/nb). Availability is enforced
-     * separately via PassphraseLanguageCatalog.
+     * Requested passphrase language code (e.g. en-US, nb, ru). Availability is
+     * enforced separately via PassphraseLanguageCatalog (reviewed + entropy).
      */
     public function getPassphraseLanguageCode(): string
     {
         $code = $this->globals->getString(self::PASSPHRASE_LANGUAGE);
-        return match ($code) {
-            'nb' => 'nb',
-            default => 'en',
-        };
+        if ($code === '' || $code === 'en') {
+            return 'en-US';
+        }
+        return $code;
     }
 }
