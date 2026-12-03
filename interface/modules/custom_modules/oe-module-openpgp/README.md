@@ -28,11 +28,20 @@ that setting is on).
 | `openpgp_transfer_enabled` | off | Secure USB/email transfer UI at `public/transfer.php` (404 when off) | crypto backend |
 | `openpgp_email_encrypt` | off | Encrypt ordinary document email when the recipient has a verified key | crypto backend; verified recipient key |
 | `openpgp_block_plain_email` | off | Refuse plaintext document email when there is no verified key | **requires** `openpgp_email_encrypt` on |
-| `openpgp_password_fallback` | off | Allow password-protected transfer packages (four-word passphrase) | `openpgp_transfer_enabled`; a **reviewed** passphrase language |
+| `openpgp_password_fallback` | off | Allow password-protected transfer packages using a fixed **four-word** passphrase (never five words) | `openpgp_transfer_enabled`; a **reviewed** passphrase language |
 | `openpgp_unsigned_is_failure` | off | Treat unsigned documents as verification failure | verification UI |
 | `openpgp_key_mode` | `server` | Key custody mode (`server` only for now; `browser` / `hybrid` deferred) | — |
 | `openpgp_symmetric_aead_gnupg24` | off | Prefer Argon2/AEAD for password packages when GnuPG >= 2.4 | password fallback |
-| `openpgp_passphrase_language` | `en-US` | Diceware language for password packages | only **reviewed** lists with >= 5793 words |
+| `openpgp_passphrase_language` | `en-US` | Diceware language for the four-word password fallback | only **reviewed** lists with >= 5793 words |
+
+### Password fallback (four-word passphrases)
+
+When `openpgp_transfer_enabled` and `openpgp_password_fallback` are both on, and
+at least one passphrase language is **reviewed** with >= 5793 words, the transfer
+UI can export a symmetrically encrypted package. The passphrase is always
+exactly **four words** from that list (Diceware-style). There is no five-word
+mode and no shorter fallback. The setting stays off by default; candidate word
+lists are never offered in settings.
 
 ## Opening a package without OpenEMR
 
@@ -50,16 +59,17 @@ In Thunderbird, open the `.pgp` attachment with OpenPGP; decrypt with your secre
 key. The archive contains `manifest.json` and files under `docs/`. Filenames,
 email subjects and bodies never include patient name, DOB or ID.
 
-**Password package:**
+**Password package** (four-word password fallback):
 
 ```bash
 gpg --decrypt oe-transfer-….pgp > package.tar
 ```
 
-Type the four-word passphrase **exactly**, in Unicode NFC. This module
-NFC-normalizes typed passphrases before calling gpg; plain `gpg` does not.
-If your keyboard or IME emits NFD combining characters, compose to NFC or paste
-an NFC passphrase, or decryption will fail.
+Type the **four-word** passphrase **exactly**, in Unicode NFC (words separated
+as shown when the package was created). This module NFC-normalizes typed
+passphrases before calling gpg; plain `gpg` does not. If your keyboard or IME
+emits NFD combining characters, compose to NFC or paste an NFC passphrase, or
+decryption will fail.
 
 ## Word lists
 
