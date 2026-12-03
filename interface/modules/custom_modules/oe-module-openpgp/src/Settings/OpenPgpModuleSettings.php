@@ -121,11 +121,21 @@ final class OpenPgpModuleSettings
     }
 
     /**
+     * Build settings from an explicit map (tests / non-request contexts).
+     *
+     * Every known OpenPGP key is seeded with its declared default so
+     * {@see OEGlobalsBag::get()} does not fall through to a polluted
+     * `$GLOBALS` for missing keys (all feature toggles stay off by default).
+     *
      * @param array<string, mixed> $values
      */
     public static function fromArray(array $values): self
     {
-        $bag = new OEGlobalsBag($values);
+        $defaults = [];
+        foreach (self::globalSettingDefinitions() as $key => $definition) {
+            $defaults[$key] = $definition['default'];
+        }
+        $bag = new OEGlobalsBag(array_merge($defaults, $values));
         return new self($bag);
     }
 
