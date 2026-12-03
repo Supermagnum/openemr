@@ -12,7 +12,7 @@
 
 declare(strict_types=1);
 
-require_once dirname(__DIR__, 5) . '/globals.php';
+require_once dirname(__DIR__, 4) . '/globals.php';
 
 use OpenEMR\Common\Http\CurrentRequest;
 use OpenEMR\Modules\OpenPgp\Controller\TransferController;
