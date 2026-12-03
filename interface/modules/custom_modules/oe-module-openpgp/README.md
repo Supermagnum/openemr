@@ -3,64 +3,105 @@
 Optional OpenPGP signing, verification, and encrypted transfer for OpenEMR.
 
 Every feature is controlled by its own global setting and is **off by default**.
-Existing document storage and e-sign flows are unchanged until a setting is turned on.
+With the module installed and every setting off, core document storage, integrity
+checks, e-sign, and document email behave exactly as without the module (no
+listeners registered). Fail-open applies to existing workflows: a throwing
+listener never undoes a stored document or a successful e-sign. Fail-closed
+applies only inside opted-in features (for example blocking plaintext email when
+that setting is on).
 
 ## Requirements
 
-- PECL `gnupg` **or** GnuPG `gpg` 2.2+
-- Core events from the OpenPGP core PRs (document created, e-sign signed/verify,
-  integrity check, before-email, actions render anchor)
+- **GnuPG `gpg` 2.2+** and/or **PECL `gnupg`**. Detection is at runtime
+  (`CryptoBackendDetector`): features that need crypto refuse to enable when
+  neither backend is available.
+- Core event commits / upstream PRs listed under [Upstream core PRs](#upstream-core-prs).
+  Without those events, listeners have nothing to subscribe to.
 
 ## Settings
 
-| Global | Default | Purpose |
-|---|---|---|
-| `openpgp_sign_documents` | off | Sign new documents with the site key |
-| `openpgp_esign_enabled` | off | Offer OpenPGP in the e-sign dialog |
-| `openpgp_show_verification` | off | Show verify status / button |
-| `openpgp_transfer_enabled` | off | Secure USB/email transfer (`public/transfer.php`; 404 when off) |
-| `openpgp_email_encrypt` | off | Encrypt ordinary document email when recipient has a verified key |
-| `openpgp_block_plain_email` | off | Block plaintext document email (requires email encrypt) |
-| `openpgp_password_fallback` | off | Allow password-protected packages |
-| `openpgp_unsigned_is_failure` | off | Treat unsigned as failed verification |
-| `openpgp_key_mode` | `server` | `server` only for now (`browser` / `hybrid` deferred) |
-| `openpgp_symmetric_aead_gnupg24` | off | Argon2/AEAD packages for GnuPG >= 2.4 recipients |
-| `openpgp_passphrase_language` | `en-US` | Diceware language (independent of UI language; only `reviewed` lists) |
+| Global | Default | Purpose | Depends on |
+|---|---|---|---|
+| `openpgp_sign_documents` | off | Sign new documents with the site key after persist | crypto backend; site signing key |
+| `openpgp_esign_enabled` | off | Offer an OpenPGP checkbox on the e-sign dialog | crypto backend; `ESignFormRenderEvent` |
+| `openpgp_show_verification` | off | Show OpenPGP verification status / control | crypto backend |
+| `openpgp_transfer_enabled` | off | Secure USB/email transfer UI at `public/transfer.php` (404 when off) | crypto backend |
+| `openpgp_email_encrypt` | off | Encrypt ordinary document email when the recipient has a verified key | crypto backend; verified recipient key |
+| `openpgp_block_plain_email` | off | Refuse plaintext document email when there is no verified key | **requires** `openpgp_email_encrypt` on |
+| `openpgp_password_fallback` | off | Allow password-protected transfer packages (four-word passphrase) | `openpgp_transfer_enabled`; a **reviewed** passphrase language |
+| `openpgp_unsigned_is_failure` | off | Treat unsigned documents as verification failure | verification UI |
+| `openpgp_key_mode` | `server` | Key custody mode (`server` only for now; `browser` / `hybrid` deferred) | — |
+| `openpgp_symmetric_aead_gnupg24` | off | Prefer Argon2/AEAD for password packages when GnuPG >= 2.4 | password fallback |
+| `openpgp_passphrase_language` | `en-US` | Diceware language for password packages | only **reviewed** lists with >= 5793 words |
+
+## Opening a package without OpenEMR
+
+Packages are standard OpenPGP messages (`gpg --throw-keyids` for recipient-key
+packages so key IDs are not leaked).
+
+**Recipient public-key package (Thunderbird / plain gpg):**
+
+```bash
+gpg --decrypt oe-transfer-….pgp > package.tar
+tar -tf package.tar
+```
+
+In Thunderbird, open the `.pgp` attachment with OpenPGP; decrypt with your secret
+key. The archive contains `manifest.json` and files under `docs/`. Filenames,
+email subjects and bodies never include patient name, DOB or ID.
+
+**Password package:**
+
+```bash
+gpg --decrypt oe-transfer-….pgp > package.tar
+```
+
+Type the four-word passphrase **exactly**, in Unicode NFC. This module
+NFC-normalizes typed passphrases before calling gpg; plain `gpg` does not.
+If your keyboard or IME emits NFD combining characters, compose to NFC or paste
+an NFC passphrase, or decryption will fail.
+
+## Word lists
+
+Passphrase language is independent of the OpenEMR UI language. Settings offer a
+language only when `wordlists/<code>.status` is `reviewed` and the list has at
+least 5793 words (fixed four-word entropy). Candidate lists are never selectable.
+
+How a language becomes reviewed: a human native (or designated) reviewer marks
+`status: reviewed` with reviewer name and date after a full pass. Until then the
+status stays `candidate` or `not offered`.
+
+| Language | Source | Licence | Status |
+|---|---|---|---|
+| en-US | Princeton WordNet 3.1 noun lemmas + FrequencyWords | Princeton WordNet; CC BY-SA 4.0 | candidate |
+| nb | Norsk ordbank bokmål 2005 + FrequencyWords | CC BY 4.0; CC BY-SA 4.0 | candidate |
+| ru | Zalilex + FrequencyWords | CC BY-SA 4.0 | candidate (frozen; notes in `ru.review-notes.txt`) |
+| en-IN, sq, ar, hy, id, zh-Hans, zh-Hant, cs, da, nl, fi, fr-CA, fr-FR, de, el, he, hi, it, ja, mr, fa, pl, pt-BR, pt-PT, ro, es-419, es-ES, sv, ta, tr, uk, vi | pipeline scaffold only | — | **not offered** (no allowlisted lemma corpus wired yet) |
+
+Attribution (CC BY / CC BY-SA): see `wordlists/SOURCES.txt`. WordNet licence:
+https://wordnet.princeton.edu/license-and-commercial-use. FrequencyWords:
+https://creativecommons.org/licenses/by-sa/4.0/. Norsk ordbank: CC BY 4.0.
+Zalilex: CC BY-SA 4.0.
+
+Build: `python3 wordlists/pipeline/build.py --lang <code>` (outputs
+`<code>.candidate.txt` only).
 
 ## Tables
 
 `openpgp_keys`, `openpgp_signatures`, `openpgp_transfers` — see `sql/install.sql`.
 
-Uninstall does **not** drop these tables (they are audit records). To purge them
-deliberately after confirmation, run `sql/purge-audit-tables.sql` manually.
+Uninstall does **not** drop these tables (audit records). To purge deliberately,
+run `sql/purge-audit-tables.sql` after confirmation.
 
-## Word lists / attribution
+## Upstream core PRs
 
-Passphrase language is **independent of the OpenEMR UI language**. Each
-language has `wordlists/<code>.status` (`candidate` or `reviewed`). Settings
-show only languages whose status is `reviewed` and whose list has at least
-5793 words (fixed four-word passphrases; lists below that are not offered).
-
-Candidate sources (see `wordlists/SOURCES.txt` and `wordlists/pipeline/`):
-
-- **en-US** — EFF Large Wordlist (CC BY 3.0 US)
-- **nb** — Norsk ordbank – bokmål 2005 (CC BY 4.0)
-- **ru** — Zalilex (CC BY-SA 4.0) + FrequencyWords (CC BY-SA 4.0); frozen pending native review
-
-### Unicode NFC
-
-Every word list and every generated passphrase is Unicode NFC. User-typed
-passphrases are NFC-normalized before they are passed to gpg (import and
-symmetric decrypt), so an NFD-typed passphrase still decrypts in this module.
-
-**External recipients using plain gpg must type the passphrase in NFC.**
-gpg does not normalize NFD input to NFC; if a recipient’s keyboard/IME emits
-NFD combining characters, decryption will fail unless they compose to NFC
-(or paste an NFC passphrase).
-
-## Upstream core PRs (planned / on branch)
-
-- Document / e-sign / integrity / before-email / actions-render events (already on branch)
-- **E-sign form checkbox render event** (`ESignFormRenderEvent` / `esign.form.render`):
-  cherry-pickable core commit; no-listener isolated test proves the dialog is
-  unchanged without modules. Open as a separate upstream PR.
+| # | Commit / branch | Status |
+|---|---|---|
+| 1 | `fix(documents): email Document::get_data via addStringAttachment` (`upstream-email-attachment`) | draft PR planned |
+| 2 | `feat(documents): dispatch PatientDocumentCreatedEvent` (+ `FailOpenEventDispatch`) (`upstream-doc-created`) | draft PR planned |
+| 3 | `ESignSignedEvent` | waits for #2 |
+| 4 | `DocumentIntegrityCheckEvent` | waits for #2 |
+| 5 | `ESignVerifyEvent` | waits for #2 |
+| 6 | `PatientDocumentBeforeEmailEvent` | waits for #2 |
+| 7 | `PatientDocumentEvent::ACTIONS_RENDER_ANCHOR` | waits for #2 |
+| 8 | `ESignFormRenderEvent` | waits for #2 |

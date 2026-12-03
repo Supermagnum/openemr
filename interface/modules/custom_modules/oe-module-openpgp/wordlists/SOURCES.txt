@@ -41,3 +41,12 @@ Frozen for native-speaker review.
 
 Build: python3 wordlists/pipeline/build.py --lang <code>
 Review samples: python3 wordlists/pipeline/build.py --samples
+
+Languages not offered (no allowlisted lemma corpus wired yet)
+-------------------------------------------------------------
+en-IN, sq, ar, hy, id, zh-Hans, zh-Hant, cs, da, nl, fi, fr-CA, fr-FR, de, el,
+he, hi, it, ja, mr, fa, pl, pt-BR, pt-PT, ro, es-419, es-ES, sv, ta, tr, uk, vi.
+
+Each has a pipeline/languages/<code>.json scaffold and status "not offered".
+FrequencyWords (CC BY-SA 4.0) can supply frequency ranks once a lemma source
+with an allowlisted licence is chosen. Do not ship candidate lists until then.
