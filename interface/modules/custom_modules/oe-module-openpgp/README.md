@@ -97,8 +97,9 @@ run `sql/purge-audit-tables.sql` after confirmation.
 
 | # | Commit / branch | Status |
 |---|---|---|
-| 1 | `fix(documents): email Document::get_data via addStringAttachment` (`upstream-email-attachment`) | draft PR planned |
-| 2 | `feat(documents): dispatch PatientDocumentCreatedEvent` (+ `FailOpenEventDispatch`) (`upstream-doc-created`) | draft PR planned |
+| overview | feature request | https://github.com/openemr/openemr/issues/15775 |
+| 1 | `fix(documents): email Document::get_data via addStringAttachment` (`upstream-email-attachment`) | draft https://github.com/openemr/openemr/pull/15776 |
+| 2 | `feat(documents): dispatch PatientDocumentCreatedEvent` (+ `FailOpenEventDispatch`) (`upstream-doc-created`) | draft https://github.com/openemr/openemr/pull/15777 |
 | 3 | `ESignSignedEvent` | waits for #2 |
 | 4 | `DocumentIntegrityCheckEvent` | waits for #2 |
 | 5 | `ESignVerifyEvent` | waits for #2 |
