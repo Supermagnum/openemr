@@ -18,20 +18,28 @@ use Document;
 use OpenEMR\BC\ServiceContainer;
 use OpenEMR\Common\Crypto\CryptoInterface;
 use OpenEMR\Common\Http\CurrentRequest;
+use OpenEMR\Common\Session\SessionWrapperFactory;
 use OpenEMR\Modules\OpenPgp\Crypto\CryptoBackendDetector;
+use OpenEMR\Modules\OpenPgp\Crypto\GpgPackageCryptor;
 use OpenEMR\Modules\OpenPgp\Crypto\SignerFactory;
 use OpenEMR\Modules\OpenPgp\Key\DbKeyRegistry;
+use OpenEMR\Modules\OpenPgp\Key\DbVerifiedRecipientResolver;
 use OpenEMR\Modules\OpenPgp\Listener\DocumentCreatedListener;
+use OpenEMR\Modules\OpenPgp\Listener\DocumentEmailEncryptListener;
 use OpenEMR\Modules\OpenPgp\Listener\DocumentIntegrityCheckListener;
 use OpenEMR\Modules\OpenPgp\Listener\EsignFormCheckboxListener;
 use OpenEMR\Modules\OpenPgp\Listener\EsignSignedListener;
 use OpenEMR\Modules\OpenPgp\Listener\EsignVerifyListener;
+use OpenEMR\Modules\OpenPgp\Passphrase\PassphraseLanguageCatalog;
 use OpenEMR\Modules\OpenPgp\Settings\OpenPgpModuleSettings;
 use OpenEMR\Modules\OpenPgp\Signature\DbSignatureRepository;
 use OpenEMR\Modules\OpenPgp\Signature\DocumentSigner;
 use OpenEMR\Modules\OpenPgp\Signature\EsignSigner;
 use OpenEMR\Modules\OpenPgp\Signature\SignatureTargetType;
 use OpenEMR\Modules\OpenPgp\Signature\SignatureVerifierService;
+use OpenEMR\Modules\OpenPgp\Transfer\DbTransferAuditRepository;
+use OpenEMR\Modules\OpenPgp\Transfer\PasswordFallbackPassphraseFactory;
+use OpenEMR\Modules\OpenPgp\Transfer\TransferPackageBuilder;
 
 final class ModuleServices
 {
@@ -43,6 +51,7 @@ final class ModuleServices
         public readonly EsignFormCheckboxListener $esignFormCheckbox,
         public readonly DocumentIntegrityCheckListener $integrityCheck,
         public readonly EsignVerifyListener $esignVerify,
+        public readonly ?DocumentEmailEncryptListener $emailEncrypt = null,
     ) {
     }
 
@@ -95,6 +104,64 @@ final class ModuleServices
             },
         );
 
+        $emailEncrypt = null;
+        $gpg = $detector->findGpgBinary();
+        if ($gpg !== null) {
+            $moduleRoot = dirname(__DIR__);
+            $catalog = PassphraseLanguageCatalog::fromModuleRoot($moduleRoot);
+            $passwordFallback = new PasswordFallbackPassphraseFactory($settings, $catalog);
+            $builder = new TransferPackageBuilder(
+                new GpgPackageCryptor($gpg),
+                $settings,
+                $passwordFallback,
+                gpgBinary: $gpg,
+            );
+            $audit = new DbTransferAuditRepository();
+            $emailEncrypt = new DocumentEmailEncryptListener(
+                $settings,
+                new DbVerifiedRecipientResolver(),
+                $keys,
+                $builder,
+                $audit,
+                ServiceContainer::getLogger(),
+                static function (): int {
+                    $session = SessionWrapperFactory::getInstance()->getActiveSession();
+                    $raw = $session->get('authUserID');
+                    if (is_int($raw)) {
+                        return $raw;
+                    }
+                    if (is_string($raw) && ctype_digit($raw)) {
+                        return (int) $raw;
+                    }
+                    return 0;
+                },
+                static function (int|string $documentId): int {
+                    try {
+                        $id = is_int($documentId)
+                            ? $documentId
+                            : (ctype_digit($documentId) ? (int) $documentId : 0);
+                        if ($id <= 0) {
+                            return 0;
+                        }
+                        $doc = new Document($id);
+                        $pid = $doc->get_foreign_id();
+                        if (is_int($pid)) {
+                            return $pid;
+                        }
+                        if (is_string($pid) && ctype_digit($pid)) {
+                            return (int) $pid;
+                        }
+                    } catch (\Exception $e) {
+                        if (!($e instanceof \ErrorException)) {
+                            return 0;
+                        }
+                        throw $e;
+                    }
+                    return 0;
+                },
+            );
+        }
+
         return new self(
             $keys,
             $signatures,
@@ -103,6 +170,7 @@ final class ModuleServices
             $esignFormCheckbox,
             $integrityCheck,
             $esignVerify,
+            $emailEncrypt,
         );
     }
 }

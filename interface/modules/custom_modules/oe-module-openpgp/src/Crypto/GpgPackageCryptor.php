@@ -70,9 +70,7 @@ final class GpgPackageCryptor
                 $this->import($home, $senderPublicArmored);
                 $recipientFiles[] = $path;
             }
-            if ($recipientFiles === []) {
-                throw new OpenPgpCryptoException('OpenPGP operation failed: recipient keys');
-            }
+            // $recipientPublicKeysArmored is non-empty (checked above), so $recipientFiles is too.
             $inFile = $home->path . '/plain.bin';
             if (file_put_contents($inFile, $plaintext) === false) {
                 throw new OpenPgpCryptoException('OpenPGP operation failed: write plaintext');

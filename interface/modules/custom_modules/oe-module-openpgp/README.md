@@ -18,7 +18,7 @@ Existing document storage and e-sign flows are unchanged until a setting is turn
 | `openpgp_sign_documents` | off | Sign new documents with the site key |
 | `openpgp_esign_enabled` | off | Offer OpenPGP in the e-sign dialog |
 | `openpgp_show_verification` | off | Show verify status / button |
-| `openpgp_transfer_enabled` | off | Secure USB/email transfer |
+| `openpgp_transfer_enabled` | off | Secure USB/email transfer (`public/transfer.php`; 404 when off) |
 | `openpgp_email_encrypt` | off | Encrypt ordinary document email when recipient has a verified key |
 | `openpgp_block_plain_email` | off | Block plaintext document email (requires email encrypt) |
 | `openpgp_password_fallback` | off | Allow password-protected packages |

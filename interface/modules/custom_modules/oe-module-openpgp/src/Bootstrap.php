@@ -115,9 +115,12 @@ final class Bootstrap
             );
         }
         if ($this->settings->isEmailEncryptEnabled() || $this->settings->isBlockPlainEmailEnabled()) {
+            $listener = $this->services?->emailEncrypt;
             $this->eventDispatcher->addListener(
                 PatientDocumentBeforeEmailEvent::EVENT_NAME,
-                $this->featureListeners->onBeforeEmail(...),
+                $listener !== null
+                    ? $listener
+                    : $this->featureListeners->onBeforeEmail(...),
             );
         }
         if ($this->settings->isTransferEnabled()) {
@@ -130,15 +133,6 @@ final class Bootstrap
 
     public function addKeyRegistryMenu(MenuEvent $event): MenuEvent
     {
-        $menuItem = new stdClass();
-        $menuItem->requirement = 0;
-        $menuItem->target = 'adm0';
-        $menuItem->menu_id = 'openpgp_keys';
-        $menuItem->label = xlt('OpenPGP keys');
-        $menuItem->url = '/interface/modules/custom_modules/oe-module-openpgp/public/keys.php';
-        $menuItem->children = [];
-        $menuItem->acl_req = ['admin', 'super'];
-
         $menu = $event->getMenu();
         foreach ($menu as $item) {
             if (!$item instanceof stdClass) {
@@ -150,7 +144,27 @@ final class Bootstrap
                 if (!isset($item->children) || !is_array($item->children)) {
                     $item->children = [];
                 }
-                $item->children[] = $menuItem;
+                $keysItem = new stdClass();
+                $keysItem->requirement = 0;
+                $keysItem->target = 'adm0';
+                $keysItem->menu_id = 'openpgp_keys';
+                $keysItem->label = xlt('OpenPGP keys');
+                $keysItem->url = '/interface/modules/custom_modules/oe-module-openpgp/public/keys.php';
+                $keysItem->children = [];
+                $keysItem->acl_req = ['admin', 'super'];
+                $item->children[] = $keysItem;
+
+                if ($this->settings->isTransferEnabled()) {
+                    $xferItem = new stdClass();
+                    $xferItem->requirement = 0;
+                    $xferItem->target = 'adm0';
+                    $xferItem->menu_id = 'openpgp_transfer';
+                    $xferItem->label = xlt('OpenPGP transfer');
+                    $xferItem->url = '/interface/modules/custom_modules/oe-module-openpgp/public/transfer.php';
+                    $xferItem->children = [];
+                    $xferItem->acl_req = ['patients', 'docs'];
+                    $item->children[] = $xferItem;
+                }
                 break;
             }
         }

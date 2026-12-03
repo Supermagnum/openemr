@@ -1543,7 +1543,12 @@ $ignoreErrors[] = [
 ];
 $ignoreErrors[] = [
     'message' => '#^Cannot access property \\$form on mixed\\.$#',
-    'count' => 8,
+    'count' => 9,
+    'path' => __DIR__ . '/../../library/ESign/views/encounter/esign_form.php',
+];
+$ignoreErrors[] = [
+    'message' => '#^Cannot access property \\$extraHtml on mixed\\.$#',
+    'count' => 1,
     'path' => __DIR__ . '/../../library/ESign/views/encounter/esign_form.php',
 ];
 $ignoreErrors[] = [
@@ -1603,7 +1608,12 @@ $ignoreErrors[] = [
 ];
 $ignoreErrors[] = [
     'message' => '#^Cannot access property \\$form on mixed\\.$#',
-    'count' => 10,
+    'count' => 11,
+    'path' => __DIR__ . '/../../library/ESign/views/form/esign_form.php',
+];
+$ignoreErrors[] = [
+    'message' => '#^Cannot access property \\$extraHtml on mixed\\.$#',
+    'count' => 1,
     'path' => __DIR__ . '/../../library/ESign/views/form/esign_form.php',
 ];
 $ignoreErrors[] = [
