@@ -2,6 +2,10 @@
 
 Optional OpenPGP signing, verification, and encrypted transfer for OpenEMR.
 
+Administrator guide for GnuPG client compatibility and the four-word password
+fallback:
+[`Documentation/OPENPGP_GNUPG_COMPATIBILITY.md`](../../../../Documentation/OPENPGP_GNUPG_COMPATIBILITY.md).
+
 Every feature is controlled by its own global setting and is **off by default**.
 With the module installed and every setting off, core document storage, integrity
 checks, e-sign, and document email behave exactly as without the module (no
